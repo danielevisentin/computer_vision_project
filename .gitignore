@@ -10,3 +10,5 @@ __pycache__/
 # evaluation cache
 results/evaluation/work/
 results/ablation/work/
+# macOS
+.DS_Store
