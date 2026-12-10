@@ -4,28 +4,28 @@ Dataset created by the team on a vertical panel saw, used to evaluate the progra
 
 ## Content
 
-    <nome_sessione>/
-    ├── calibration_<lato1>_<lato2>_<n>.jpg   the calibration sample (<lato1> × <lato2> mm <materiale>) in <N> positions
-    ├── pieces_to_measure/                    <N> photos of the <N> test pieces: P<piece>_<n>.jpg
-    └── ground_truth.csv                      size of every piece measured by hand
+    ciliegio/
+    ├── calibration_829_522_<n>.jpg   the calibration sample (829 × 522 mm cherry panel) in 2 positions
+    ├── pieces_to_measure/            18 frames of the test piece: frame_<n>_ciliegio.jpg
+    └── ground_truth.csv              size of the piece measured by hand
 
-A session folder is an ordinary input folder of the program, so it can be measured directly:
+A session folder is an ordinary input folder of the program (calibration files + `pieces_to_measure/`) plus `ground_truth.csv`, so it can be measured directly:
 
-    python main.py dataset_snello/<nome_sessione>
+    python main.py dataset/ciliegio
 
 ## Acquisition
 
 | | |
 |---|---|
-| Camera | <telefono/camera>, <risoluzione>, fixed on a support, never moved during the session |
-| Calibration | <lato1> × <lato2> mm sample, measured with the same tape measure as the pieces, in <N> positions over the working area |
-| Pieces | <N> pieces, <materiali>, sides from <min> to <max> mm |
-| Photos | <N>–<N> per piece, in different positions along the rail, horizontal and rotated by 90° |
-| Format | <formato originale>, converted to JPG quality 92 at full resolution |
+| Camera | <telefono/camera>, 7680 × 4320, fixed on a support, never moved during the session |
+| Calibration | 829 × 522 mm cherry (*ciliegio*) sample, measured with the same tape measure as the pieces, in 2 positions over the working area |
+| Pieces | 1 piece, cherry wood |
+| Frames | 18 still frames extracted from a video (`frame_<n>` = frame number), with the piece in different positions along the rail |
+| Format | JPG, full resolution (about 6.5 MB per frame) |
 
-| piece | material | long × short (mm) | photos |
+| piece | material | long × short (mm) | frames |
 |---|---|---|---|
-| P1 | <materiale> | <lungo> × <corto> | <n> |
+| P1 | cherry | 829 × 522 | 18 |
 
 ## Ground truth
 
@@ -33,13 +33,13 @@ A session folder is an ordinary input folder of the program, so it can be measur
 
 | column | meaning |
 |---|---|
-| `piece_id` | P1, P2, …: the same prefix as the photo names |
+| `piece_id` | P1 |
 | `long_mm`, `short_mm` | sides measured with a tape measure (resolution 1 mm) |
 | `ref_uncertainty_mm` | 1.0 mm, the resolution of the tape measure |
 | `material` | material and colour |
-| `source` | empty: measurements are matched to the pieces by size |
+| `source` | empty: measurements are matched to the piece by size |
 | `notes` | free text |
 
-## Selection of the photos
+## Selection of the frames
 
-<Quante foto avete scattato e con quale criterio le avete scelte, ad es. scartate quelle mosse, con un bordo coperto o con una mano sul pannello.>
+<Quanti fotogrammi avete estratto dal video e con quale criterio avete scelto i 18, ad es. scartati quelli mossi o con il pannello in movimento.>
