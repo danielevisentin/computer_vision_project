@@ -1,4 +1,9 @@
+"""
+All tunable parameters of the program, in one place.
 
+Lengths marked "@ REF" are expressed in pixels at REF_RESOLUTION and are
+scaled automatically to the actual image resolution.
+"""
 import re
 
 # -----------------------------------------------------------------------------
@@ -29,6 +34,31 @@ INPUT_SCALE = 1.0                 # downscale every loaded image (simulates a lo
 # Terminal progress
 # -----------------------------------------------------------------------------
 HEARTBEAT_S = 10.0        # "still working on ..." message after this many seconds of silence
+
+# -----------------------------------------------------------------------------
+# Panel localisation (done on a reduced copy of the image)
+# -----------------------------------------------------------------------------
+PROC_MAX_SIDE = 1600              # max side of the working image used for localisation
+BILATERAL_D = 9
+BILATERAL_SIGMA_COLOR = 75
+BILATERAL_SIGMA_SPACE = 75
+CHROMA_GAIN = 3.0                 # gain applied to chroma (a*b*) for colour edges
+
+# -----------------------------------------------------------------------------
+# Edge search along rays (done at full resolution)
+# -----------------------------------------------------------------------------
+REF_RESOLUTION = 3000             # reference resolution used to scale the parameters
+
+# -----------------------------------------------------------------------------
+# Lens distortion (estimated from the straight lines of the machine, plumb-line method)
+# -----------------------------------------------------------------------------
+LENS_CORRECTION = True
+PLUMB_CANNY = (40, 100)
+PLUMB_MIN_LEN_RATIO = 0.25        # min length of the lines used (fraction of the short side)
+PLUMB_MAX_BOW_RATIO = 0.03        # max deviation from a straight line (fraction of the length)
+PLUMB_MIN_LINES = 6
+PLUMB_MIN_IMPROVEMENT = 0.05      # below 5% improvement the distortion is considered negligible
+
 
 # -----------------------------------------------------------------------------
 # Error raised by the computer vision algorithms
