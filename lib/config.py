@@ -27,7 +27,7 @@ CALIB_NAME = re.compile(rf"^(?:calibration|calibrazione)[ _-]+{_NUM}[ _x-]+{_NUM
 CSV_SEPARATOR = ";"
 CSV_DECIMAL = ","
 
-
+USE_CHROMA_EDGES = True           # add colour (chroma) edges to the lightness edges
 INPUT_SCALE = 1.0                 # downscale every loaded image (simulates a lower-resolution camera)
 
 # -----------------------------------------------------------------------------
@@ -42,7 +42,12 @@ PROC_MAX_SIDE = 1600              # max side of the working image used for local
 BILATERAL_D = 9
 BILATERAL_SIGMA_COLOR = 75
 BILATERAL_SIGMA_SPACE = 75
+CANNY_SIGMA = 0.33                # Canny thresholds = median * (1 ± sigma)
+MORPH_KERNEL_SIZE = (5, 5)
 CHROMA_GAIN = 3.0                 # gain applied to chroma (a*b*) for colour edges
+CHROMA_CANNY = (20, 40)           # Canny thresholds on the amplified chroma (~7-13 CIE chroma units)
+MIN_SEED_RADIUS_RATIO = 0.03      # min radius of the edge-free area (fraction of the short side)
+MAX_SEED_CANDIDATES = 8           # edge-free areas tried as panel interior, largest first                 # gain applied to chroma (a*b*) for colour edges
 
 # -----------------------------------------------------------------------------
 # Edge search along rays (done at full resolution)
