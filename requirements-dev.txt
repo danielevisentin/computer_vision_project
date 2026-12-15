@@ -1,0 +1,2 @@
+# Dependencies of the automatic tests
+pytest>=7
