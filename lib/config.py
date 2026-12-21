@@ -38,6 +38,8 @@ USE_WOOD_EXIT_TEST = True         # an edge must lead out of the wood colour (re
 USE_CHROMA_EDGES = True           # add colour (chroma) edges to the lightness edges
 USE_RANSAC = True                 # RANSAC inlier selection (else plain least squares on all points)
 USE_SUBPIX = True                 # cv2.cornerSubPix refinement of the corners
+MAX_CALIB_VIEWS = 0               # use only the first N calibration views (0 = all)
+SKIP_PIECE_VIDEOS = False         # ignore the videos in pieces_to_measure (photos only)
 INPUT_SCALE = 1.0                 # downscale every loaded image (simulates a lower-resolution camera)
 
 # -----------------------------------------------------------------------------
