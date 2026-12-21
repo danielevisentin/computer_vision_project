@@ -3,7 +3,7 @@
 Sfrido - dimensional measurement of rectangular wooden panels on a panel saw,
 with classical computer vision (no deep learning).
 
-    python main.py [folder] [--no-lens-correction] [--output-dir DIR]
+    python main.py [folder] [--save-steps] [--no-lens-correction] [--output-dir DIR]
 
 The folder contains:
   calibration_<dim1>_<dim2>.<ext>   photo(s) of a sample panel of known size (mm)
@@ -13,7 +13,7 @@ Workflow (each step is a call to a library):
   1. INPUT        lib/files.py              find the calibration and the files to measure
   2. CALIBRATION  cv/calibration.py         lens distortion + homography pixels -> mm
   3. MEASUREMENT  cv/measurement.py         4 corners of the panel -> width and height in mm
-  4. OUTPUT       lib/files.py              measurements.csv in <folder>/output
+  4. OUTPUT       lib/files.py, lib/drawing.py   CSV and images in <folder>/output
 
 The computer vision algorithms are in cv/, one file per algorithm:
   preprocessing -> lens_distortion -> panel_localization -> edge_search -> lines_and_corners
@@ -25,9 +25,9 @@ import os
 import sys
 
 from cv import calibration, measurement
-from lib import files, terminal
-from lib.config import (CALIB_NAME, CALIBRATION_FILE, MAX_CALIB_VIEWS, OUTPUT_DIR_NAME,
-                        PIECES_DIR_NAME, DetectionError)
+from lib import drawing, files, terminal
+from lib.config import (CALIB_NAME, CALIBRATION_FILE, INTERMEDIATE_DIR_NAME, MAX_CALIB_VIEWS,
+                        OUTPUT_DIR_NAME, PIECES_DIR_NAME, DetectionError)
 from lib.terminal import echo, log, step
 
 MEASUREMENTS_HEADER = ["file", "width_mm", "height_mm", "top_side_mm", "bottom_side_mm",
@@ -47,6 +47,9 @@ def parse_args(argv=None):
     parser.add_argument("folder", nargs="?", default=None,
                         help="Folder with the photos (default: current folder, otherwise the "
                              "folder of this script).")
+    parser.add_argument("--save-steps", action="store_true",
+                        help=f"Also save one image per pipeline step in '{INTERMEDIATE_DIR_NAME}/' "
+                             "(slower; useful to understand a wrong measurement).")
     parser.add_argument("--no-lens-correction", action="store_true",
                         help="Do not estimate/correct the lens distortion.")
     parser.add_argument("--output-dir", default=None,
@@ -79,12 +82,13 @@ def images_from_file(path):
 # The whole program on one folder
 # -----------------------------------------------------------------------------
 
-def process_folder(folder, lens_correction=True, output_dir=None):
-    """Calibrates, measures every file and writes measurements.csv.
+def process_folder(folder, save_steps=False, lens_correction=True, output_dir=None):
+    """Calibrates, measures every file, writes measurements.csv and the result images.
     Returns the number of files that could not be measured."""
     folder = os.path.abspath(folder)
     out_dir = os.path.abspath(output_dir) if output_dir else os.path.join(folder, OUTPUT_DIR_NAME)
     os.makedirs(out_dir, exist_ok=True)
+    inter_dir = os.path.join(folder, INTERMEDIATE_DIR_NAME) if save_steps else None
 
     # ---- 1. INPUT
     calib_files, (d1, d2), pieces, pieces_dir, ignored = files.find_images(folder)
@@ -95,6 +99,7 @@ def process_folder(folder, lens_correction=True, output_dir=None):
     echo(f"To measure    : {len(pieces)} file(s) in {os.path.basename(pieces_dir)}/")
     if ignored:
         echo(f"Ignored       : {', '.join(ignored)}  (not photos or videos)")
+    echo(f"Debug images  : {'yes, in ' + INTERMEDIATE_DIR_NAME + '/' if save_steps else 'no (use --save-steps)'}")
     echo()
 
     # ---- 2. CALIBRATION
@@ -115,6 +120,15 @@ def process_folder(folder, lens_correction=True, output_dir=None):
     calib_path = os.path.join(out_dir, CALIBRATION_FILE)
     files.save_calibration(calib, calib_path)
     terminal.print_calibration(calib, calib_details, calib_path)
+    stem = os.path.splitext(os.path.basename(calib_files[0]))[0]
+    files.save_image(os.path.join(out_dir, f"{stem}_calibration.jpg"),
+                     calibration_image(calib, calib_details, 0))
+    if inter_dir:
+        with step("Saving the intermediate images of the calibration"):
+            for i, p in enumerate(calib_details["paths"]):
+                save_steps_of(inter_dir, p, calib_details["raws"][i], calib_details["images"][i],
+                              calib_details["steps"][i], calib_details["corners"][i],
+                              calib_details["debugs"][i], calib, calibration_image(calib, calib_details, i))
 
     # ---- 3. MEASUREMENT of every photo
     echo()
@@ -133,9 +147,10 @@ def process_folder(folder, lens_correction=True, output_dir=None):
             continue
 
         for label, img_path, video_note in jobs:
+            out_img = os.path.join(out_dir, f"{os.path.splitext(os.path.basename(img_path))[0]}_measured.jpg")
             try:
                 with step(f"{tag} {label}: detection and measurement", 1):
-                    res = measure_file(img_path, calib)
+                    res = measure_file(img_path, calib, inter_dir, out_img)
                 sd = res["sides_mm"]
                 echo(f"  {label:<24} W = {res['width_mm']:8.1f} mm   H = {res['height_mm']:8.1f} mm   "
                      f"(out of square {res['diagonal_difference_mm']:.1f} mm)")
@@ -154,15 +169,40 @@ def process_folder(folder, lens_correction=True, output_dir=None):
     files.write_csv(os.path.join(out_dir, "measurements.csv"), MEASUREMENTS_HEADER, rows)
     echo()
     log(f"END. Successful measurements: {n_ok}, errors: {failures}. Results in: {out_dir}")
+    if inter_dir:
+        echo(f"Debug images of every step in: {inter_dir}")
     return failures
 
 
-def measure_file(img_path, calib):
-    """Loads one image and measures it."""
+def measure_file(img_path, calib, inter_dir, out_img):
+    """Loads one image, measures it and saves the result image (and the debug images)."""
     name = os.path.basename(img_path)
     image = files.load_image(img_path)
-    res, _ = measurement.measure(image, calib, name)
+    res, details = measurement.measure(image, calib, name, collect_steps=bool(inter_dir))
+    homography = calibration.homography_of(calib)
+    result_img = drawing.draw_rectified_result(details["image"], homography, details["corners"],
+                                               details["dims_mm"], "MEASUREMENT")
+    if inter_dir:
+        terminal.set_activity(f"{name}: saving the intermediate images")
+        save_steps_of(inter_dir, img_path, details["raw"], details["image"], details["steps"],
+                      details["corners"], details["debug"], calib, result_img)
+    files.save_image(out_img, result_img)
     return res
+
+
+def calibration_image(calib, details, i):
+    """Rectified image of calibration view i, with outline and dimensions."""
+    _, dims_mm = details["views_mm"][i]
+    return drawing.draw_rectified_result(details["images"][i], calibration.homography_of(calib),
+                                         details["corners"][i], dims_mm, "CALIBRATION")
+
+
+def save_steps_of(inter_dir, path, raw, image, steps, corners, debug, calib, result_img):
+    """One image per pipeline step in intermediate/<file name>/ (option --save-steps)."""
+    stem = os.path.splitext(os.path.basename(path))[0]
+    drawing.save_intermediates(os.path.join(inter_dir, stem), raw, image, steps, corners, debug,
+                               calib.get("lens_distortion"), homography=calibration.homography_of(calib),
+                               result=result_img)
 
 
 # -----------------------------------------------------------------------------
@@ -174,7 +214,8 @@ def run(args):
     if not os.path.isdir(folder):
         echo(f"[ERROR] Folder not found: {folder}")
         return 2
-    failures = process_folder(folder, lens_correction=not args.no_lens_correction,
+    failures = process_folder(folder, save_steps=args.save_steps,
+                              lens_correction=not args.no_lens_correction,
                               output_dir=args.output_dir)
     return 1 if failures else 0
 

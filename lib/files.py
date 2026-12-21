@@ -14,7 +14,8 @@ import os
 import re
 import cv2
 
-from lib.config import CSV_DECIMAL, CSV_SEPARATOR,IMAGE_EXTS, INPUT_SCALE, PIECES_DIR_NAME, SKIP_PIECE_VIDEOS
+from lib.config import (CALIB_NAME, CSV_DECIMAL, CSV_SEPARATOR, IMAGE_EXTS, INPUT_SCALE,
+                        PIECES_DIR_NAME, SKIP_PIECE_VIDEOS, VIDEO_EXTS)
 from lib.terminal import echo
 
 # -----------------------------------------------------------------------------
