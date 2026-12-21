@@ -9,6 +9,7 @@ Expected content of the input folder:
                                     given: calibration_470_695_a.jpg, ..._b.jpg, ...
   pieces_to_measure/                photos and videos to measure, with ANY name
 """
+import json
 import os
 import cv2
 
@@ -48,3 +49,13 @@ def write_csv(path, header, rows):
         for row in [header] + rows:
             f.write(CSV_SEPARATOR.join(str(c) for c in row) + "\n")
 
+
+
+# -----------------------------------------------------------------------------
+# Results
+# -----------------------------------------------------------------------------
+
+def save_calibration(calib, path):
+    """Saves the calibration parameters (see cv.calibration.calibrate) to a JSON file."""
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(calib, f, indent=2)

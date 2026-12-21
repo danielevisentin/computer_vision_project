@@ -6,9 +6,11 @@ import threading
 import time
 
 
+import os
 
+import numpy as np
 
-from lib.config import HEARTBEAT_S
+from lib.config import CORNER_LABELS, HEARTBEAT_S, SIDES
 
 T0 = time.time()
 STATE = {"last_out": time.time(), "inline": False, "activity": "", "since": 0.0, "n_out": 0}
@@ -109,3 +111,45 @@ def format_duration(seconds):
     m, s = divmod(int(round(seconds)), 60)
     h, m = divmod(m, 60)
     return f"{h} h {m:02d} min {s:02d} s" if h else f"{m} min {s:02d} s"
+
+# -----------------------------------------------------------------------------
+# Printed results
+# -----------------------------------------------------------------------------
+
+def print_detection(corners, debug):
+    """Prints the corners and the fit quality of each side."""
+    for label, (x, y), rep in zip(CORNER_LABELS, corners, debug["subpix"]):
+        echo(f"  {label}: ({x:9.2f}, {y:9.2f}) px   [{rep}]")
+    for side in SIDES:
+        n = len(debug["edge_points"][side])
+        k = int(np.sum(debug["inliers"][side]))
+        echo(f"  Side {side:<6}: {k:3d}/{n:3d} inlier points, RMS {debug['rms'][side]:.2f} px")
+
+
+def print_calibration(calib, details, calib_path=None):
+    """Summary of the calibration (calib and details as returned by cv.calibration.calibrate)."""
+    distortion = calib["lens_distortion"]
+    dims_px = details["dims_px"]
+    px_per_mm = calib["px_per_mm"]
+    ref = calib["reference_mm"]
+    echo("=" * 60)
+    echo("CALIBRATION COMPLETED")
+    echo("=" * 60)
+    if distortion["k1"] or distortion["k2"]:
+        echo(f"  Lens distortion        : k1={distortion['k1']:+.4f}  k2={distortion['k2']:+.4f}  "
+             f"(straightness of the rails {distortion['rms_before_px']:.2f} -> "
+             f"{distortion['rms_after_px']:.2f} px over {distortion['lines']} lines)")
+    print_detection(details["corners"][0], details["debugs"][0])
+    echo(f"  Sample                 : {ref['width']:g} x {ref['height']:g} mm (W x H)")
+    echo(f"  Mean horizontal side   : {dims_px['width']:.2f} px")
+    echo(f"  Mean vertical side     : {dims_px['height']:.2f} px")
+    echo(f"  Rectified scale        : {px_per_mm:.5f} px/mm  ({1.0 / px_per_mm:.5f} mm/px)")
+    if calib["views_rms_px"] is not None:
+        echo(f"  Multi-position calibration over {len(details['paths'])} images "
+             f"(reprojection error of the corners):")
+        for p, v, (_, d) in zip(details["paths"], calib["views_rms_px"], details["views_mm"]):
+            echo(f"    {os.path.basename(p):<30} {v:5.2f} px   "
+                 f"measured: {d['width']:7.1f} x {d['height']:7.1f} mm")
+    if calib_path:
+        echo(f"  Parameters saved to    : {os.path.abspath(calib_path)}")
+
