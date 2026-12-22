@@ -118,6 +118,17 @@ OUTWARD = {"top": (0.0, -1.0), "right": (1.0, 0.0), "bottom": (0.0, 1.0), "left"
 
 
 # -----------------------------------------------------------------------------
+# Piece summary: merging the measurements of the same piece
+# -----------------------------------------------------------------------------
+AGG_MAX_ROTATION_DEG = 8.0     # beyond this the panel is probably held by hand: measurement excluded
+AGG_TOL_MM = 8.0               # two measurements belong to the same piece if each side differs less
+AGG_TOL_REL = 0.015            #   than max(AGG_TOL_MM, AGG_TOL_REL * side)
+AGG_MAX_DELTA_E = 20.0         # and the mean colour differs less than this (CIE76 ΔE)
+AGG_OUTLIER_K = 3.0            # outlier rejection: beyond K robust deviations from the median
+AGG_MIN_SIGMA_MM = 1.0         # minimum robust deviation used for outlier rejection
+AGG_MIN_MEASURES = 2           # below: isolated detection (when it comes from a video)
+
+# -----------------------------------------------------------------------------
 # Error raised by the computer vision algorithms
 # -----------------------------------------------------------------------------
 class DetectionError(Exception):

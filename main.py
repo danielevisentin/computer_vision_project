@@ -13,7 +13,8 @@ Workflow (each step is a call to a library):
   1. INPUT        lib/files.py              find the calibration and the files to measure
   2. CALIBRATION  cv/calibration.py         lens distortion + homography pixels -> mm
   3. MEASUREMENT  cv/measurement.py         4 corners of the panel -> width and height in mm
-  4. OUTPUT       lib/files.py, lib/drawing.py   CSV and images in <folder>/output
+  4. SUMMARY      lib/aggregation.py        measurements of the same piece merged, with uncertainty
+  5. OUTPUT       lib/files.py, lib/drawing.py   CSV and images in <folder>/output
 
 The computer vision algorithms are in cv/, one file per algorithm:
   preprocessing -> lens_distortion -> panel_localization -> edge_search -> lines_and_corners
@@ -25,14 +26,14 @@ import os
 import sys
 
 from cv import calibration, measurement
-from lib import drawing, files, terminal
+from lib import aggregation, drawing, files, terminal
 from lib.config import (CALIB_NAME, CALIBRATION_FILE, INTERMEDIATE_DIR_NAME, MAX_CALIB_VIEWS,
                         OUTPUT_DIR_NAME, PIECES_DIR_NAME, DetectionError)
 from lib.terminal import echo, log, step
 
 MEASUREMENTS_HEADER = ["file", "width_mm", "height_mm", "top_side_mm", "bottom_side_mm",
                        "left_side_mm", "right_side_mm", "diagonal_difference_mm", "video_segment_s",
-                       "result"]
+                       "result", "piece", "use_in_summary"]
 
 
 # -----------------------------------------------------------------------------
@@ -43,7 +44,8 @@ def parse_args(argv=None):
     parser = argparse.ArgumentParser(
         description="Measures wooden panels on a panel saw: calibrates with "
                     "calibration_<dim1>_<dim2>.jpg, measures every photo in the sub-folder "
-                    f"'{PIECES_DIR_NAME}' (any name) and writes the results in 'output'.")
+                    f"'{PIECES_DIR_NAME}' (any name), merges the measurements of the same piece "
+                    "and writes the results in 'output'.")
     parser.add_argument("folder", nargs="?", default=None,
                         help="Folder with the photos (default: current folder, otherwise the "
                              "folder of this script).")
@@ -83,7 +85,7 @@ def images_from_file(path):
 # -----------------------------------------------------------------------------
 
 def process_folder(folder, save_steps=False, lens_correction=True, output_dir=None):
-    """Calibrates, measures every file, writes measurements.csv and the result images.
+    """Calibrates, measures every file, merges the measurements by piece, writes the results.
     Returns the number of files that could not be measured."""
     folder = os.path.abspath(folder)
     out_dir = os.path.abspath(output_dir) if output_dir else os.path.join(folder, OUTPUT_DIR_NAME)
@@ -133,7 +135,7 @@ def process_folder(folder, save_steps=False, lens_correction=True, output_dir=No
     # ---- 3. MEASUREMENT of every photo
     echo()
     log(f"MEASUREMENTS ({len(pieces)} file(s))")
-    rows, n_ok, failures = [], 0, 0
+    rows, row_recs, records, failures = [], [], [], 0
     for k, path in enumerate(pieces, 1):
         name = os.path.basename(path)
         tag = f"[{k}/{len(pieces)}]"
@@ -143,6 +145,7 @@ def process_folder(folder, save_steps=False, lens_correction=True, output_dir=No
             msg = str(e).splitlines()[0]
             echo(f"  {name:<24} ERROR: {msg}")
             rows.append([name] + [""] * 8 + [f"ERROR: {msg}"])
+            row_recs.append(None)
             failures += 1
             continue
 
@@ -158,17 +161,27 @@ def process_folder(folder, save_steps=False, lens_correction=True, output_dir=No
                              files.fmt_num(sd["top"]), files.fmt_num(sd["bottom"]),
                              files.fmt_num(sd["left"]), files.fmt_num(sd["right"]),
                              files.fmt_num(res["diagonal_difference_mm"]), video_note, "OK"])
-                n_ok += 1
+                rec = dict(res, label=label, source=name, is_video=files.is_video(path), image=out_img,
+                           segment=video_note.replace(",", "."))
+                records.append(rec)
+                row_recs.append(rec)
             except (DetectionError, ValueError, FileNotFoundError) as e:
                 msg = str(e).splitlines()[0]
                 echo(f"  {label:<24} ERROR: {msg}")
                 rows.append([label] + [""] * 7 + [video_note, f"ERROR: {msg}"])
+                row_recs.append(None)
                 failures += 1
 
-    # ---- 4. OUTPUT
+    # ---- 4. SUMMARY: merging the measurements of the same piece
+    if records:
+        aggregation.write_piece_summary(records, out_dir)
+
+    # ---- 5. OUTPUT
+    for row, rec in zip(rows, row_recs):
+        row += [rec["piece"], rec["status"]] if rec else ["", ""]
     files.write_csv(os.path.join(out_dir, "measurements.csv"), MEASUREMENTS_HEADER, rows)
     echo()
-    log(f"END. Successful measurements: {n_ok}, errors: {failures}. Results in: {out_dir}")
+    log(f"END. Successful measurements: {len(records)}, errors: {failures}. Results in: {out_dir}")
     if inter_dir:
         echo(f"Debug images of every step in: {inter_dir}")
     return failures

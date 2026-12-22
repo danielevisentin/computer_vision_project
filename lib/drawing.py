@@ -318,3 +318,24 @@ def save_intermediates(out_dir, raw, image, steps, corners, debug, distortion,
         "14. Detected panel on the image (with perspective)")
     if result is not None:
         put("15_result_rectified.jpg", result, "15. Final result, rectified view")
+
+
+# -----------------------------------------------------------------------------
+# Piece summary
+# -----------------------------------------------------------------------------
+
+def piece_sheet(piece, tile_w=480):
+    """Mosaic of all the measurements of a piece: green border if used, red if excluded."""
+    tiles = []
+    for x in piece["members"]:
+        img = cv2.imread(x["image"]) if x.get("image") else None
+        if img is None:
+            continue
+        tile = cv2.resize(img, (tile_w, int(img.shape[0] * tile_w / img.shape[1])),
+                          interpolation=cv2.INTER_AREA)
+        used = x["status"] == "used"
+        cv2.rectangle(tile, (0, 0), (tile.shape[1] - 1, tile.shape[0] - 1),
+                      (0, 200, 0) if used else (0, 0, 255), 6)
+        tiles.append(captioned(tile, f"{x['label']}: {x['a']:.1f} x {x['b']:.1f} mm"
+                                     + ("" if used else "  EXCLUDED")))
+    return _tile_grid(tiles, 4, tile_w) if tiles else None

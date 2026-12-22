@@ -12,3 +12,7 @@ results/evaluation/work/
 results/ablation/work/
 # macOS
 .DS_Store
+prova*/
+*.zip
+venv/
+dataset/ciliegio/
